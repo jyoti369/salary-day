@@ -200,9 +200,9 @@ function step(dt) {
     hud(); return;
   }
   st.t += dt;
-  const k = Math.min(1, st.t / ROUND_S), speed = 90 + 150 * k;
+  const k = Math.min(1, st.t / ROUND_S), speed = 110 + 170 * k;
   st.spawnIn -= dt;
-  if (st.spawnIn <= 0) { spawn(); st.spawnIn = 0.8 - 0.5 * k * k; }
+  if (st.spawnIn <= 0) { spawn(); st.spawnIn = 0.7 - 0.45 * k * k; }
   for (const h of st.hands) {
     if (h.state === 'slapped') { h.x += h.vx * dt; h.y += h.vy * dt; h.spin += 12 * dt; h.a -= 1.6 * dt; continue; }
     const [tx, ty] = h.state === 'in' ? [PX, PY] : [h.sx, h.sy];
