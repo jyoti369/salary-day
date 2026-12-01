@@ -1,0 +1,339 @@
+<title>Salary Day</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Your salary just landed. TDS, GST, school fees and the water tanker all want a piece. Slap the hands away. How much can you keep?">
+<meta property="og:title" content="Salary Day: how much of your salary can you save?">
+<meta property="og:description" content="TDS takes its cut first. Then GST, school fees, the water tanker and friends come for the rest. Slap them away in 15 seconds.">
+<meta property="og:image" content="__SITE__og.png">
+<meta property="og:url" content="__SITE__">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f1713">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: one-screen app. Top bar, HUD, game board (fills the rest), overlays for setup and result. Nothing scrolls. Single dark look: a cash drawer at night. */
+:root {
+  --bg: #0f1713;
+  --board: #16231c;
+  --line: #2c4236;
+  --ink: #f2f5f1;
+  --muted: #a8b8ad;
+  --cash: #7ed99b;
+  --gold: #ffd257;
+  --red: #ff6b5e;
+  --wa: #25d366;
+  --f-display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --f-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 var(--f-body);
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.app { height: 100%; max-width: 520px; margin: 0 auto; padding-block: 10px 8px; display: flex; flex-direction: column; gap: 8px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.logo { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: -.02em; }
+.logo span { color: var(--gold); }
+.meta { display: flex; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.count { color: var(--cash); }
+.hud { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--board); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; min-width: 0; }
+.stat b { display: block; font: 800 22px/1.1 var(--f-display); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat span { font-size: 12px; color: var(--muted); }
+.stat.money b { color: var(--cash); }
+.boardwrap { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: var(--board); touch-action: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(9, 14, 11, .72); overflow: auto; }
+.card { width: 100%; max-width: 400px; background: #1b2a22; border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 10px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.card h1, .card h2 { margin: 0; font: 800 clamp(22px, 6.4vw, 30px)/1.04 var(--f-display); letter-spacing: -.02em; text-wrap: balance; }
+.card h1 em { font-style: normal; color: var(--gold); }
+.card p { margin: 0; color: var(--muted); }
+.challenge { border: 1.5px dashed var(--gold); border-radius: 10px; padding: 7px 10px; color: var(--ink) !important; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+.chip { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 14.5px; }
+.chip[aria-pressed=true] { background: var(--gold); color: #251d02; border-color: var(--gold); }
+.go { background: var(--gold); color: #251d02; border: 0; border-radius: 14px; padding: 14px; font: 800 19px/1 var(--f-display); box-shadow: 0 4px 0 #b08d22; }
+.go:active { transform: translateY(3px); box-shadow: 0 1px 0 #b08d22; }
+.kept { font: 800 clamp(40px, 12vw, 56px)/1 var(--f-display); color: var(--cash); font-variant-numeric: tabular-nums; }
+.kept small { display: block; font: 600 14px/1.3 var(--f-body); color: var(--muted); }
+.ttl { justify-self: center; border: 2.5px solid var(--red); color: var(--red); border-radius: 8px; padding: 4px 10px; font: 800 clamp(15px, 4.6vw, 18px)/1.1 var(--f-display); transform: rotate(-2deg); }
+.lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 13.5px; color: #dfe8e2; }
+.lines b { color: var(--ink); }
+.fact { font-size: 13px !important; color: var(--gold) !important; }
+.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.row .play { grid-column: 1 / -1; height: 48px; }
+.btn { border-radius: 12px; height: 44px; padding: 0 4px; font-weight: 700; border: 1.5px solid var(--line); background: transparent; font-size: clamp(12px, 3.5vw, 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.btn.play { background: var(--gold); color: #251d02; border-color: var(--gold); font: 800 clamp(13px, 4vw, 15px)/1 var(--f-display); }
+.btn.wa { background: var(--wa); color: #06210f; border-color: var(--wa); }
+.btn.x { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.fine { margin: 0; font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fine a { color: var(--ink); }
+.tiny { font-size: 11.5px !important; }
+@media (max-height: 620px) { .card .desc, .card .tiny { display: none; } .card { gap: 8px; padding: 12px; } }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; z-index: 20; }
+</style>
+
+<div class="app">
+  <div class="top"><p class="logo">Salary<span>.</span>Day</p><div class="meta"><span class="count" id="count" hidden></span><span id="best"></span></div></div>
+  <div class="hud">
+    <div class="stat"><b id="time">20.0s</b><span>till month-end</span></div>
+    <div class="stat money"><b id="keptNow">₹0</b><span>still yours</span></div>
+  </div>
+  <div class="boardwrap" id="board">
+    <canvas id="cv" aria-label="Your salary pile. Tap the hands to slap them away."></canvas>
+
+    <div class="overlay" id="setup">
+      <div class="card">
+        <p class="challenge" id="challenge" hidden></p>
+        <h1>It's salary day. <em>Everyone wants a piece.</em></h1>
+        <p class="desc">TDS takes its cut first. Then GST, school fees and the water tanker come for the rest. Tap the hands to slap them away.</p>
+        <div class="chips" id="chips" role="group" aria-label="Monthly salary"></div>
+        <button class="go" id="startBtn">Credit my salary →</button>
+        <p class="tiny">Pick your monthly salary. It never leaves your phone.</p>
+      </div>
+    </div>
+
+    <div class="overlay" id="end" hidden>
+      <div class="card">
+        <div class="kept"><span id="endKept">₹0</span><small id="endOf"></small></div>
+        <span class="ttl" id="endTitle"></span>
+        <ul class="lines" id="endLines"></ul>
+        <p class="fact" id="endFact"></p>
+        <div class="row">
+          <button class="btn play" id="again">Again</button>
+          <button class="btn wa" id="wa">WhatsApp</button>
+          <button class="btn x" id="x">X</button>
+          <button class="btn" id="img">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="fine">Satire · TDS = real new-regime tax for your pick · other hands are game, not real bills · MP salary ₹1.24L/month · <a href="https://theprint.in/india/centre-notifies-hike-in-salaries-pensions-for-mps/2562529" target="_blank" rel="noopener">source</a></p>
+</div>
+
+<script id="logic">
+// ---------- pure maths (no DOM). Tested by test.mjs ----------
+const SALARIES = [60000, 100000, 150000, 200000, 300000, 500000];   // per month
+const NOTES = 50, ROUND_S = 15;
+const MP_SALARY_MONTH = 124000, MP_PER_DAY = MP_SALARY_MONTH * 12 / 365, NEW_MPS = 273;
+// New regime, salaried, FY 2025-26 / 2026-27: Rs 75k standard deduction, 87A rebate to Rs 12L taxable, 4% cess. Approximate surcharge, no surcharge marginal relief.
+function incomeTax(gross) {
+  const t = Math.max(0, gross - 75000);
+  if (t <= 1200000) return 0;
+  const slabs = [[400000, 0], [800000, .05], [1200000, .10], [1600000, .15], [2000000, .20], [2400000, .25], [Infinity, .30]];
+  let tax = 0, lo = 0;
+  for (const [hi, r] of slabs) { if (t > lo) tax += (Math.min(t, hi) - lo) * r; lo = hi; }
+  tax = Math.min(tax, t - 1200000);
+  const sur = t > 2e7 ? .25 : t > 1e7 ? .15 : t > 5e6 ? .10 : 0;
+  return Math.round(tax * (1 + sur) * 1.04);
+}
+function monthlyTDS(monthly) { return Math.round(incomeTax(monthly * 12) / 12); }
+const GRABBERS = ['GST', 'GST on chai', 'Cess', 'Toll', 'School fees', 'Health insurance', 'Water tanker', 'Inverter diesel', 'Pothole tyre', 'Society maintenance', 'Swiggy GST', 'Coaching fees', 'Rent hike'];
+const TITLES = [
+  [0, 'Fully Donated to the Nation'], [5, 'Proud Salaried Indian'], [15, 'Middle-Class Survivor'],
+  [30, 'Suspiciously Good at Saving'], [50, "Your CA's Favourite Client"], [70, 'Are You Even Salaried?'],
+];
+function titleFor(pct) { return TITLES.filter(t => pct >= t[0]).at(-1)[1]; }
+function inr(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+function inrShort(n) { return n >= 1e5 ? '₹' + +(n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? '₹' + +(n / 1e3).toFixed(1) + 'k' : inr(n); }
+function mpDays(tds) { return Math.floor(tds / MP_PER_DAY); }
+function shareText(r) {
+  const head = r.tds ? `TDS took ${inr(r.tds)} before I woke up.` : 'TDS took ₹0 (rebate). The others did not care.';
+  return `Salary Day 💸 I earn ${inrShort(r.salary)}/month.\n${head} ${r.top.join(' & ')} took the rest.\nI kept ${inr(r.kept)} (${r.pct}%) 😭 Can you save more?`;
+}
+</script>
+
+<script>
+const $ = s => document.querySelector(s);
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const cv = $('#cv'), g = cv.getContext('2d');
+const W = 400, H = 560, PX = 200, PY = 330;     // world units; pile centre
+let salary = store.get('sd_salary') || 200000, best = store.get('sd_best') || 0;
+let st = null, scale = 1, ox = 0, oy = 0, dpr = 1, lastT = 0;
+
+// shared counter (free Abacus API). Only real visitors on the live site count.
+const COUNTER = 'https://abacus.jasoncameron.dev/OP/jyoti369-salary-day/salaries';
+const COUNTS = /github\.io$/.test(location.hostname) && !navigator.webdriver;
+function showCount(n) { const el = $('#count'); if (!(n >= 1)) { el.hidden = true; return; } el.hidden = false; el.textContent = `💸 ${n.toLocaleString('en-IN')} salaries defended`; }
+function counter(op) { if (!COUNTS) return; fetch(COUNTER.replace('OP', op)).then(r => r.ok ? r.json() : null).then(d => { if (d && Number.isFinite(d.value)) showCount(d.value); }).catch(() => {}); }
+counter('get');
+
+const vs = parseFloat(new URLSearchParams(location.search).get('vs'));
+if (Number.isFinite(vs) && vs >= 0 && vs <= 100) { const c = $('#challenge'); c.hidden = false; c.textContent = `Your friend kept ${vs}% of their salary. Can you keep more?`; }
+function showBest() { $('#best').textContent = best ? `Best ${best}%` : ''; }
+showBest();
+$('#chips').innerHTML = SALARIES.map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === salary}">${inrShort(s)}</button>`).join('');
+$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; salary = +c.dataset.s; store.set('sd_salary', salary); document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c)); });
+
+function fit() { const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); cv.width = r.width * dpr; cv.height = r.height * dpr; scale = Math.min(cv.width / W, cv.height / H); ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2; }
+addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(cv);
+
+function start() {
+  const tds = monthlyTDS(salary);
+  st = { salary, tds, money: salary, noteVal: salary / NOTES, phase: 'tds', t: 0, tdsLeft: tds, hands: [], pops: [], grabbed: {}, spawnIn: 0.2, slaps: 0 };
+  $('#setup').hidden = true; $('#end').hidden = true;
+  hud();
+}
+function hud() {
+  if (!st) return;
+  $('#time').textContent = st.phase === 'tds' ? 'TDS…' : Math.max(0, ROUND_S - st.t).toFixed(1) + 's';
+  $('#keptNow').textContent = inr(st.money);
+}
+function spawn() {
+  const side = Math.random(), m = 30;
+  const [x, y] = side < .38 ? [-m, 40 + Math.random() * 380] : side < .76 ? [W + m, 40 + Math.random() * 380] : [40 + Math.random() * 320, -m];
+  st.hands.push({ x, y, sx: x, sy: y, label: GRABBERS[Math.floor(Math.random() * GRABBERS.length)], state: 'in', carry: 0, spin: 0, a: 1 });
+}
+function step(dt) {
+  if (!st || st.phase === 'over') return;
+  if (st.phase === 'tds') {                   // TDS takes its real cut first, can't be stopped
+    st.tdsT = (st.tdsT || 0) + dt;
+    const take = Math.min(st.tdsLeft, st.tds / 1.2 * dt);
+    st.tdsLeft -= take; st.money -= take;
+    if (st.tdsLeft <= 0.5 && st.tdsT >= 1.6) { st.money = st.salary - st.tds; st.tdsLeft = 0; st.phase = 'play'; st.t = 0; }
+    hud(); return;
+  }
+  st.t += dt;
+  const k = Math.min(1, st.t / ROUND_S), speed = 90 + 150 * k;
+  st.spawnIn -= dt;
+  if (st.spawnIn <= 0) { spawn(); st.spawnIn = 0.8 - 0.5 * k * k; }
+  for (const h of st.hands) {
+    if (h.state === 'slapped') { h.x += h.vx * dt; h.y += h.vy * dt; h.spin += 12 * dt; h.a -= 1.6 * dt; continue; }
+    const [tx, ty] = h.state === 'in' ? [PX, PY] : [h.sx, h.sy];
+    const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy) || 1;
+    h.x += dx / d * speed * dt; h.y += dy / d * speed * dt;
+    if (h.state === 'in' && d < 40) {
+      const grab = Math.min(st.money, st.noteVal * 2);
+      st.money -= grab; h.carry = grab; h.state = 'out';
+    } else if (h.state === 'out' && d < 8) {
+      h.gone = true; if (h.carry) st.grabbed[h.label] = (st.grabbed[h.label] || 0) + h.carry;
+    }
+  }
+  st.hands = st.hands.filter(h => !h.gone && h.a > 0);
+  st.pops = st.pops.filter(p => (p.t -= dt) > 0);
+  hud();
+  if (st.t >= ROUND_S || st.money <= 0.5) finish();
+}
+function slapAt(px, py) {
+  if (!st || st.phase !== 'play') return;
+  let hit = null, bd = 60;   // generous: near-misses on a phone still count
+  for (const h of st.hands) { if (h.state === 'slapped') continue; const d = Math.hypot(h.x - px, h.y - py); if (d < bd) { bd = d; hit = h; } }
+  if (!hit) return;
+  const ang = Math.atan2(hit.y - PY, hit.x - PX);
+  hit.state = 'slapped'; hit.vx = Math.cos(ang) * 520; hit.vy = Math.sin(ang) * 520 - 120; st.slaps++;
+  if (hit.carry) { st.money += hit.carry; st.pops.push({ x: hit.x, y: hit.y, text: '+' + inrShort(hit.carry) + ' back!', t: .8 }); hit.carry = 0; }
+  else st.pops.push({ x: hit.x, y: hit.y, text: ['SLAP!', 'NOPE', 'Not today', 'Bhaag!'][Math.floor(Math.random() * 4)], t: .7 });
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+}
+function result() {
+  const kept = Math.max(0, Math.round(st.money)), pct = Math.round(1000 * kept / st.salary) / 10;
+  for (const h of st.hands) if (h.carry && h.state !== 'slapped') st.grabbed[h.label] = (st.grabbed[h.label] || 0) + h.carry;
+  const grabbed = st.salary - st.tds - kept;
+  const top = Object.entries(st.grabbed).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]);
+  return { salary: st.salary, tds: st.tds, kept, pct, grabbed, top: top.length ? top : ['GST'], title: titleFor(pct), days: mpDays(st.tds) };
+}
+function finish() {
+  st.phase = 'over';
+  const r = st.r = result();
+  if (r.pct > best) { best = r.pct; store.set('sd_best', best); }
+  showBest(); counter('hit');
+  $('#endKept').textContent = inr(r.kept);
+  $('#endOf').textContent = `kept of ${inr(r.salary)} (${r.pct}%)`;
+  $('#endTitle').textContent = r.title;
+  $('#endLines').innerHTML = '';
+  [[`TDS, before you woke up`, inr(r.tds)], [`Grabbed by ${r.top.join(' & ')} & co.`, inr(r.grabbed)], ['Hands slapped', String(st.slaps)]]
+    .forEach(([k, v]) => { const li = document.createElement('li'); li.append(k + ': '); const b = document.createElement('b'); b.textContent = v; li.append(b); $('#endLines').append(li); });
+  $('#endFact').textContent = r.tds
+    ? `Your TDS this month = 1 MP's salary for ${r.days} days. Lok Sabha is adding ~${NEW_MPS} more MPs.`
+    : `₹0 TDS at this salary (rebate). Lok Sabha is still adding ~${NEW_MPS} MPs at ₹1.24L/month each.`;
+  $('#end').hidden = false;
+  setTimeout(() => $('#again').focus({ preventScroll: true }), 50);
+}
+
+// ---------- drawing ----------
+function draw() {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  g.setTransform(scale, 0, 0, scale, ox, oy);
+  // desk + pile
+  g.fillStyle = 'rgba(255,255,255,.03)'; g.beginPath(); g.ellipse(PX, PY + 40, 150, 46, 0, 0, Math.PI * 2); g.fill();
+  const money = st ? st.money : salary, nv = (st ? st.salary : salary) / NOTES, n = Math.ceil(money / nv - 0.01);
+  for (let i = 0; i < n; i++) {
+    const col = i % 10, row = Math.floor(i / 10), x = PX - 95 + col * 19 + (row % 2) * 6, y = PY + 22 - row * 11;
+    g.fillStyle = '#4fae73'; g.fillRect(x, y, 34, 17); g.strokeStyle = '#1f5c39'; g.lineWidth = 1.5; g.strokeRect(x, y, 34, 17);
+    g.fillStyle = '#d7f5df'; g.font = '700 10px "Instrument Sans", sans-serif'; g.fillText('₹', x + 13, y + 12);
+  }
+  g.textAlign = 'center'; g.fillStyle = '#f2f5f1'; g.font = '800 22px "Bricolage Grotesque", sans-serif';
+  g.fillText(st ? inr(st.money) : inrShort(salary) + ' / month', PX, PY + 84);
+  if (st && st.phase === 'tds') {
+    g.fillStyle = '#ff6b5e'; g.font = '800 26px "Bricolage Grotesque", sans-serif'; g.fillText('TDS: deducted at source', PX, 90);
+    g.fillStyle = '#a8b8ad'; g.font = '600 15px "Instrument Sans", sans-serif'; g.fillText(st.tds ? `−${inr(st.tds - st.tdsLeft)}  (can't slap this one)` : '₹0 at this salary. Lucky. For now.', PX, 118);
+    g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText('🏛️', PX, 210);
+  }
+  if (st && st.phase === 'play' && st.t < 1.6) { g.fillStyle = '#ffd257'; g.font = '800 24px "Bricolage Grotesque", sans-serif'; g.fillText('Tap the hands! 👋', PX, 90); }
+  for (const h of (st ? st.hands : [])) {
+    g.save(); g.globalAlpha = Math.max(0, h.a); g.translate(h.x, h.y); g.rotate(h.spin);
+    g.font = '38px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textBaseline = 'middle'; g.fillText(h.state === 'slapped' ? '💥' : '✋', 0, 0);
+    if (h.carry) { g.fillStyle = '#4fae73'; g.fillRect(-14, 10, 28, 13); }
+    g.rotate(-h.spin);
+    if (h.state !== 'slapped') {
+      g.font = '700 12px "Instrument Sans", sans-serif'; const w = g.measureText(h.label).width + 12;
+      g.fillStyle = 'rgba(0,0,0,.72)'; g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -40, w, 18, 6) : g.rect(-w / 2, -40, w, 18); g.fill();
+      g.fillStyle = '#fff'; g.fillText(h.label, 0, -31);
+    }
+    g.restore();
+  }
+  for (const p of (st ? st.pops : [])) { g.globalAlpha = Math.min(1, p.t * 2); g.fillStyle = p.text.startsWith('+') ? '#7ed99b' : '#ffd257'; g.font = '800 20px "Bricolage Grotesque", sans-serif'; g.fillText(p.text, p.x, p.y - 30 - (1 - p.t) * 30); g.globalAlpha = 1; }
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+}
+function loop(now) { const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; step(dt); draw(); requestAnimationFrame(loop); }
+
+$('#board').addEventListener('pointerdown', e => {
+  if (e.target.closest('.overlay')) return;
+  const r = cv.getBoundingClientRect();
+  slapAt(((e.clientX - r.left) * dpr - ox) / scale, ((e.clientY - r.top) * dpr - oy) / scale);
+});
+$('#startBtn').onclick = start;
+$('#again').onclick = () => { $('#end').hidden = true; $('#setup').hidden = false; st = null; hud0(); };
+function hud0() { $('#time').textContent = ROUND_S.toFixed(1) + 's'; $('#keptNow').textContent = inr(salary); }
+
+function url() { return location.origin === 'null' || location.protocol === 'file:' ? location.href.split(/[?#]/)[0] : location.origin + location.pathname; }
+function openLink(u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+const TAGS = '#SalaryDay #MiddleClass #Delimitation';
+$('#wa').onclick = () => st && st.r && openLink('https://wa.me/?text=' + encodeURIComponent(shareText(st.r) + '\n' + url() + '?vs=' + st.r.pct));
+$('#x').onclick = () => st && st.r && openLink('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText(st.r) + '\n' + TAGS) + '&url=' + encodeURIComponent(url() + '?vs=' + st.r.pct));
+$('#img').onclick = async () => {
+  if (!st || !st.r) return;
+  const c = await card();
+  c.toBlob(async blob => {
+    if (!blob) return toast('Could not make the image');
+    const file = new File([blob], 'salary-day.png', { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: shareText(st.r) + '\n' + url() }); return; } }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'salary-day.png'; document.body.appendChild(a); a.click(); a.remove(); toast('Image saved');
+  }, 'image/png');
+};
+async function card() {
+  try { await document.fonts.ready; } catch {}
+  const r = st.r, c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const k = c.getContext('2d');
+  k.fillStyle = '#0f1713'; k.fillRect(0, 0, 1080, 1350);
+  k.fillStyle = '#f2f5f1'; k.font = '800 60px "Bricolage Grotesque", sans-serif'; k.fillText('Salary Day 💸', 70, 120);
+  k.fillStyle = '#a8b8ad'; k.font = '600 38px "Instrument Sans", sans-serif'; k.fillText(`I earn ${inrShort(r.salary)} a month. I kept:`, 70, 200);
+  k.fillStyle = '#7ed99b'; k.font = '800 190px "Bricolage Grotesque", sans-serif'; k.fillText(inr(r.kept), 60, 400);
+  k.fillStyle = '#f2f5f1'; k.font = '700 52px "Instrument Sans", sans-serif'; k.fillText(`${r.pct}% of my salary 😭`, 70, 480);
+  const rows = [['TDS, before I woke up', inr(r.tds)], [`${r.top.join(' & ')} & co.`, inr(r.grabbed)], ['Hands I slapped', String(st.slaps)]];
+  k.font = '40px "Instrument Sans", sans-serif';
+  rows.forEach(([a, b], i) => { const y = 600 + i * 70; k.fillStyle = '#dfe8e2'; k.fillText(a, 70, y); k.textAlign = 'right'; k.fillStyle = '#ff6b5e'; k.fillText(b, 1010, y); k.textAlign = 'left'; });
+  k.save(); k.translate(540, 900); k.rotate(-0.04); k.strokeStyle = '#ff6b5e'; k.fillStyle = '#ff6b5e'; k.lineWidth = 7; k.font = '800 56px "Bricolage Grotesque", sans-serif'; k.textAlign = 'center';
+  const tw = k.measureText(r.title).width; k.strokeRect(-tw / 2 - 30, -60, tw + 60, 90); k.fillText(r.title, 0, 8); k.restore();
+  if (r.tds) { k.fillStyle = '#ffd257'; k.font = '600 36px "Instrument Sans", sans-serif'; k.fillText(`My TDS this month = 1 MP's salary for ${r.days} days.`, 70, 1080); k.fillText(`Lok Sabha is adding ~${NEW_MPS} more MPs.`, 70, 1130); }
+  k.fillStyle = '#a8b8ad'; k.font = '600 32px "Instrument Sans", sans-serif'; k.fillText('Can you keep more? ' + (location.host || 'Salary Day'), 70, 1280);
+  return c;
+}
+fit(); hud0(); requestAnimationFrame(loop);
+</script>
