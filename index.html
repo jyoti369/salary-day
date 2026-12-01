@@ -57,6 +57,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .challenge { border: 1.5px dashed var(--gold); border-radius: 10px; padding: 7px 10px; color: var(--ink) !important; font-size: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
 .chip { border: 1.5px solid var(--line); background: transparent; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 14.5px; }
+.chip.own { width: 118px; font: inherit; font-weight: 700; font-size: 14.5px; color: inherit; text-align: center; padding: 8px 10px; }
+.chip.own::placeholder { color: var(--muted); font-weight: 600; }
 .chip[aria-pressed=true] { background: var(--gold); color: #251d02; border-color: var(--gold); }
 .go { background: var(--gold); color: #251d02; border: 0; border-radius: 14px; padding: 14px; font: 800 19px/1 var(--f-display); box-shadow: 0 4px 0 #b08d22; }
 .go:active { transform: translateY(3px); box-shadow: 0 1px 0 #b08d22; }
@@ -94,6 +96,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         <h1>It's salary day. <em>Everyone wants a piece.</em></h1>
         <p class="desc">TDS takes its cut first. Then GST, school fees and the water tanker come for the rest. Tap the hands to slap them away.</p>
         <div class="chips" id="chips" role="group" aria-label="Monthly salary"></div>
+        <div class="chips"><input class="chip own" id="own" type="text" inputmode="numeric" maxlength="9" placeholder="₹ your salary" aria-label="Your own monthly salary in rupees"></div>
         <button class="go" id="startBtn">Credit my salary →</button>
         <p class="tiny">Pick your monthly salary. It never leaves your phone.</p>
       </div>
@@ -119,7 +122,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 <script id="logic">
 // ---------- pure maths (no DOM). Tested by test.mjs ----------
-const SALARIES = [60000, 100000, 150000, 200000, 300000, 500000];   // per month
+const SALARIES = [30000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 1000000];
+const SAL_MIN = 10000, SAL_MAX = 10000000;   // custom box clamp: ₹10k to ₹1 crore a month   // per month
 const NOTES = 50, ROUND_S = 15;
 const MP_SALARY_MONTH = 124000, MP_PER_DAY = MP_SALARY_MONTH * 12 / 365, NEW_MPS = 273;
 // New regime, salaried, FY 2025-26 / 2026-27: Rs 75k standard deduction, 87A rebate to Rs 12L taxable, 4% cess. Approximate surcharge, no surcharge marginal relief.
@@ -141,7 +145,7 @@ const TITLES = [
 ];
 function titleFor(pct) { return TITLES.filter(t => pct >= t[0]).at(-1)[1]; }
 function inr(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
-function inrShort(n) { return n >= 1e5 ? '₹' + +(n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? '₹' + +(n / 1e3).toFixed(1) + 'k' : inr(n); }
+function inrShort(n) { return n >= 1e7 ? '₹' + +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? '₹' + +(n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? '₹' + +(n / 1e3).toFixed(1) + 'k' : inr(n); }
 function mpDays(tds) { return Math.floor(tds / MP_PER_DAY); }
 function shareText(r) {
   const head = r.tds ? `TDS took ${inr(r.tds)} before I woke up.` : 'TDS took ₹0 (rebate). The others did not care.';
@@ -169,7 +173,17 @@ if (Number.isFinite(vs) && vs >= 0 && vs <= 100) { const c = $('#challenge'); c.
 function showBest() { $('#best').textContent = best ? `Best ${best}%` : ''; }
 showBest();
 $('#chips').innerHTML = SALARIES.map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === salary}">${inrShort(s)}</button>`).join('');
-$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; salary = +c.dataset.s; store.set('sd_salary', salary); document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c)); });
+$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; salary = +c.dataset.s; store.set('sd_salary', salary); $('#own').value = ''; $('#own').setAttribute('aria-pressed', false); document.querySelectorAll('#chips .chip').forEach(x => x.setAttribute('aria-pressed', x === c)); hud0(); });
+const own = $('#own');
+if (!SALARIES.includes(salary)) { own.value = salary.toLocaleString('en-IN'); own.setAttribute('aria-pressed', true); }
+own.addEventListener('input', () => {
+  const n = +own.value.replace(/\D/g, '');
+  own.value = n ? n.toLocaleString('en-IN') : '';
+  const ok = n >= SAL_MIN; own.setAttribute('aria-pressed', ok);
+  if (ok) { salary = Math.min(n, SAL_MAX); store.set('sd_salary', salary); }
+  document.querySelectorAll('#chips .chip').forEach(x => x.setAttribute('aria-pressed', ok ? false : +x.dataset.s === salary)); hud0();
+});
+own.addEventListener('change', () => { if (+own.value.replace(/\D/g, '') > SAL_MAX) own.value = SAL_MAX.toLocaleString('en-IN'); });
 
 function fit() { const r = cv.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); cv.width = r.width * dpr; cv.height = r.height * dpr; scale = Math.min(cv.width / W, cv.height / H); ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2; }
 addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(cv);
@@ -200,9 +214,9 @@ function step(dt) {
     hud(); return;
   }
   st.t += dt;
-  const k = Math.min(1, st.t / ROUND_S), speed = 110 + 170 * k;
+  const k = Math.min(1, st.t / ROUND_S), speed = 140 + 200 * k;
   st.spawnIn -= dt;
-  if (st.spawnIn <= 0) { spawn(); st.spawnIn = 0.7 - 0.45 * k * k; }
+  if (st.spawnIn <= 0) { spawn(); st.spawnIn = 0.6 - 0.4 * k * k; }
   for (const h of st.hands) {
     if (h.state === 'slapped') { h.x += h.vx * dt; h.y += h.vy * dt; h.spin += 12 * dt; h.a -= 1.6 * dt; continue; }
     const [tx, ty] = h.state === 'in' ? [PX, PY] : [h.sx, h.sy];

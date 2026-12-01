@@ -20,3 +20,8 @@ const t = shareText({ salary: 200000, tds: 24375, kept: 11400, pct: 5.7, top: ['
 console.log('---\n' + t + '\n---'); assert.ok(t.includes('₹24,375') && t.includes('5.7%'));
 assert.ok(shareText({ salary: 60000, tds: 0, kept: 9000, pct: 15, top: ['Toll'] }).includes('rebate'));
 console.log('all tests passed');
+// custom salaries + new chips
+assert.equal(inrShort(1e7), '₹1Cr'); assert.equal(inrShort(1000000), '₹10L'); assert.equal(inrShort(75000), '₹75k');
+assert.equal(monthlyTDS(30000), 0); assert.equal(monthlyTDS(106250), 0);   // 12.75L gross - 75k std = 12L, rebate line
+assert.ok(monthlyTDS(1e7) > 0 && monthlyTDS(1e7) < 1e7 * 0.4);
+console.log('custom salary checks passed');
